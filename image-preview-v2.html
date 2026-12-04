@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image.preview - Revised Proposal Gallery</title>
+  <link rel="stylesheet" href="./base.css" />
+  <link rel="stylesheet" href="./gallery.css" />
+  <link rel="stylesheet" href="./image-preview-v2.css" />
+  <style type="text/image-preview-css">
+    .proposal-photo::image-placeholder {
+      background: linear-gradient(135deg, #e2e8f0, #94a3b8);
+    }
+    .proposal-photo::preview { filter: blur(4px); }
+    .proposal-photo::image-placeholder,
+    .proposal-photo::preview,
+    .proposal-photo::image {
+      mix-blend-mode: plus-lighter;
+      transition: opacity 400ms linear;
+    }
+    .proposal-photo::image-placeholder,
+    .proposal-photo::preview {
+      transition: opacity 400ms linear, display 400ms linear allow-discrete;
+    }
+    .proposal-photo:is(:image-phase(waiting), :image-phase(preview))::image {
+      opacity: 0;
+    }
+    .proposal-photo:image-phase(none)::image { transition: none; }
+    .no-preview-blur .proposal-photo::preview { filter: none; }
+    .no-preview-transitions .proposal-photo::image-placeholder,
+    .no-preview-transitions .proposal-photo::preview,
+    .no-preview-transitions .proposal-photo::image { transition: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .proposal-photo::image-placeholder,
+      .proposal-photo::preview,
+      .proposal-photo::image { transition: none; animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell gallery-shell">
+    <header class="gallery-hero">
+      <div>
+        <p class="gallery-eyebrow">Revised Image Preview proposal</p>
+        <h1>Image.preview gallery</h1>
+        <p>Typed previews, waiting decoration, and independent CSS styling.</p>
+      </div>
+      <p class="utility-links">
+        <a class="utility-link" href="./native-image-preview.html">Original previewSrc gallery</a>
+        <a class="utility-link" href="./index.html">Main comparison</a>
+      </p>
+    </header>
+    <p id="implementationNote" class="proposal-note">
+      This is a JavaScript approximation, not a native implementation. It reveals the
+      final image on load, so it cannot reproduce native progressive handoff. CSS parts
+      are translated into decorative DOM overlays; native painting, layout, and
+      isolated alpha blending cannot be reproduced exactly. No View Transitions or
+      image-reveal policy are installed.
+    </p>
+    <section class="gallery-toolbar" aria-labelledby="demoControlsTitle">
+      <h2 id="demoControlsTitle" class="gallery-toolbar-title">Demo controls</h2>
+      <label class="gallery-format-control">
+        Preview value
+        <select id="previewFormatSelect">
+          <option value="blurhash">blurhash("...") - illustrative binding</option>
+          <option value="thumbhash">thumbhash("...") - illustrative binding</option>
+          <option value="lqip">url("...") - inline LQIP</option>
+          <option value="avif">url("...") - inline AVIF</option>
+          <option value="color">Solid color</option>
+          <option value="none">No preview - waiting decoration only</option>
+          <option value="progressive-jpeg">Progressive JPEG - no preview styling</option>
+          <option value="interlaced-png">Adam7 PNG - no preview styling</option>
+          <option value="progressive-avif">Progressive AVIF - browser support required</option>
+          <option value="progressive-jxl">Progressive JPEG XL - browser support required</option>
+        </select>
+      </label>
+      <div class="gallery-implementation">
+        <span>Rendering path</span>
+        <output id="implementationBadge" class="implementation-badge">Detecting...</output>
+      </div>
+      <label class="gallery-transition-control">
+        <span>CSS styling</span>
+        <span class="gallery-checkbox"><input id="stylingInput" type="checkbox" checked /> Enabled</span>
+      </label>
+      <label class="gallery-transition-control">
+        <span>Preview appearance</span>
+        <span class="gallery-checkbox"><input id="blurInput" type="checkbox" checked /> Blur preview</span>
+      </label>
+      <label class="gallery-transition-control">
+        <span>CSS transitions</span>
+        <span class="gallery-checkbox"><input id="transitionInput" type="checkbox" checked /> Enabled</span>
+      </label>
+      <label class="gallery-format-control">
+        Final response delay (demo only)
+        <select id="deliverySelect">
+          <option value="0">None - normal loading</option>
+          <option value="800" selected>800 ms - show phase handoffs</option>
+          <option value="1500">1500 ms - longer preview</option>
+        </select>
+      </label>
+      <button id="reloadGalleryButton" class="gallery-action-button" type="button">Replay loading</button>
+    </section>
+    <p class="proposal-note">Demo response delay keeps the real image request pending so the
+      phases are visible even on a fast local server. Choose <strong>None</strong> for normal
+      loading, where fast final images can skip previews. This simulation does not change the core polyfill.</p>
+    <p class="proposal-note"><output id="transitionStatus" aria-live="polite"></output></p>
+    <section class="gallery-summary" aria-live="polite">
+      <output id="galleryStatus">Loading photo manifest...</output>
+      <output id="photoCount">0 photos</output>
+    </section>
+    <section id="photoGallery" class="photo-gallery" aria-label="Revised image preview gallery" aria-busy="true"></section>
+  </main>
+  <script type="module" src="./image-preview-v2.js"></script>
+</body>
+</html>

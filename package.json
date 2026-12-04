@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:preview-v2": "node --test ./tests/image-preview-v2.test.mjs",
     "precompute": "node ./scripts/precompute-placeholders.mjs",
     "demo:generate-large-images": "node ./scripts/generate-large-demo-images.mjs",
     "tools:setup-image-encoders": "node ./scripts/setup-image-encoders.mjs",

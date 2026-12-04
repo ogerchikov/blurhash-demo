@@ -1,0 +1,38 @@
+.proposal-note {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.gallery-format-control select {
+  min-height: 42px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  max-width: 100%;
+}
+
+.proposal-frame {
+  position: relative;
+  isolation: isolate;
+}
+
+.proposal-frame [data-image-preview-group] {
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+.proposal-frame img {
+  position: relative;
+}
+
+.photo-card-caption {
+  flex-wrap: wrap;
+}
+
+.photo-card-caption code {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}

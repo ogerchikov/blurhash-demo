@@ -36,6 +36,12 @@ and a separate demo of the proposed native image-preview API.
 - `scripts/run-benchmark.mjs`: Fresh-browser-context clean and visual benchmark runner.
 - `image-preview-demo-support.js`: Shared native detection and conditional polyfill loading.
 - `image-preview-polyfill.js`: Fallback implementation loaded only when the native API is unavailable.
+- `image-preview-v2.html`, `image-preview-v2.js`, `image-preview-v2.css`: Separate revised-proposal gallery.
+- `image-preview-v2-polyfill.js`: Typed `preview` attribute core approximation.
+- `image-preview-styling-polyfill.js`: Independent exploratory CSS-parts and phase-selector approximation.
+- `image-preview-styling-adapter.js`: Explicit bridge between the two independent polyfills.
+- `image-preview-v2-styling.js`: Demo-only styling controls and styling setup, separate from preview setup.
+- `image-preview-v2-worker.js`: Demo-scoped simulated image-response latency for visible playback.
 - `photos.json`: Precomputed manifest consumed by the app.
 - `scripts/precompute-placeholders.mjs`: Node precompute script for generating `photos.json`.
 - `images/`: Source images used by the demo.
@@ -161,6 +167,123 @@ failure explicitly instead of substituting another codec.
 Open `single-image-preview.html` for the same preview-format and transition controls with one
 photo displayed at a time. Use **Previous** and **Next** to browse the manifest; the controls are
 disabled at the beginning and end of the list.
+
+### Revised `Image.preview` Gallery
+
+Open `image-preview-v2.html` for a separate copy of the gallery following the revised
+[Image Preview explainer](https://github.com/MicrosoftEdge/MSEdgeExplainers/pull/1436),
+using the local explainer supplied for this change as its source. Existing `previewSrc`
+polyfills, galleries, search demos, and benchmarks retain their original behavior.
+
+The new core module, `image-preview-v2-polyfill.js`, installs string-reflecting `preview`
+properties on `<img>` and `<source>` only when native `Image.preview`
+is absent. It accepts explicit `url("...")` values, self-contained literal colors, and
+illustrative `blurhash("...")` / `thumbhash("...")` bindings. Bare URLs and style-dependent
+colors are not interpreted as previews. Compact bindings remain exploratory, not standardized.
+Hash decoding reuses `image-hash-utils.js` and its existing CDN imports.
+Color support includes named/hex colors and non-nested RGB, HSL, HWB, Lab/LCH,
+OKLab/OKLCH, and `color(...)` functions; nested color expressions are not implemented.
+
+Only the single `preview` value is supported; preview candidate lists are not implemented.
+`<picture>` previews belong to the selected source;
+a source without a preview never inherits the `<img>` declaration. Lazy previews wait for
+viewport intersection. Superseded work is discarded, final-image failures clear previews,
+and changing preview declarations after the final image loads does not hide that image.
+Preview-only replacements retain the displayed preview while its replacement loads.
+
+The optional `image-preview-styling-polyfill.js` module is separate from the core. The gallery
+authors the explainer's `::image-group`, `::image-placeholder`, `::preview`, `::image`, and
+`:image-phase(...)` syntax in `<style type="text/image-preview-css">`. Its explicit
+`installImagePreviewStyles()` function translates these selectors, and
+`styleImagePreview(image)` opts an image into decorative, accessibility-hidden overlay
+parts inside a dedicated positioned frame. Simple selectors with a terminal part are
+supported; this is not a general CSS parser or automatic stylesheet rewriter. The phase
+attribute and subscription helpers are polyfill plumbing, not additions to the proposed API.
+Neither polyfill imports the other. The preview module owns attribute reflection,
+candidate selection, fetching, hash decoding, and its unstyled rendering fallback.
+The styling module owns painting parts, CSS translation, decoding-aware crossfades,
+and waiting/image phases based on ordinary image events when used alone.
+`image-preview-styling-adapter.js` is the only module that connects preview lifecycle
+notifications to the styling renderer; the demo explicitly opts into that bridge.
+Demo styling controls live in `image-preview-v2-styling.js`, while preview values,
+source assignment, and gallery playback remain in `image-preview-v2.js`.
+
+Use the preview attribute polyfill alone by importing `image-preview-v2-polyfill.js`.
+Use styling alone without installing any preview properties:
+
+```js
+import {
+  installImagePreviewStyles,
+  styleImagePreview,
+} from "./image-preview-styling-polyfill.js";
+
+installImagePreviewStyles();
+styleImagePreview(image); // Dedicated positioned frame required.
+```
+
+To combine them, opt into the adapter explicitly:
+
+```js
+import { connectImagePreviewStyling } from "./image-preview-styling-adapter.js";
+
+styleImagePreview(image, { connectPreview: connectImagePreviewStyling });
+```
+
+An additional transparent compositing wrapper isolates the real image and decorative
+parts together, preventing `plus-lighter` from washing out the image against the frame's
+background.
+Waiting decoration also works with no preview. CSS owns blur and transitions, including
+`prefers-reduced-motion`; the core does not install animations or View Transitions.
+Phase changes crossfade over 400 ms with matching linear opacity transitions: waiting
+decoration fades into a ready preview, and that preview fades into the final image.
+For `decoding="async"` images, the styling approximation waits for `decode()` before
+starting the final-image fade, retaining outgoing content so the animation is not
+consumed while image pixels are still unavailable. This is styling-polyfill behavior,
+not a change to the core proposal's native presentation timing.
+Without a preview, waiting decoration fades directly into the final image. Outgoing
+parts remain rendered through their discrete-display transition, then release their
+preview content. Unavailable stages are skipped rather than delaying the final image;
+errors show native fallback immediately. Disabled transitions and reduced-motion
+preferences make the handoff immediate.
+The controls independently toggle styling, preview blur, and transitions. The gallery
+defaults to a clearly labeled **800 ms demo response delay** so fast local images do not
+finish before an intermediate phase is painted. **None - normal loading** disables this
+simulation; **1500 ms** leaves more time to inspect previews. A worker scoped specifically
+to `image-preview-v2.html` delays only that demo's explicitly marked source-image requests,
+leaving their real `<img>` URLs and events intact. It does not cache resources or change the
+core polyfill's lifecycle. Delay requires localhost or HTTPS and service-worker support;
+unavailable delivery simulation is reported visibly and normal loading remains available.
+The transition status also reports when reduced-motion preferences suppress animation.
+Progressive modes continue to load checked-in files directly with no preview styling or
+simulated delay. Browser network throttling remains available for realistic network experiments.
+
+**Approximation limits:** JavaScript cannot observe the browser's first native progressive
+presentation decision. The polyfill therefore hands off on `load`, not at the core proposal's
+potentially earlier progressive presentation threshold. It does not implement `image-reveal`.
+CSS internal painting parts are simulated with sibling DOM overlays, not real pseudo-elements;
+native isolated alpha blending, arbitrary host layout/padding, and exact outgoing-content
+retention cannot be reproduced. Reserve image dimensions, use a dedicated positioned frame,
+and keep clipping on that frame. The core-only path uses CSS `content` for preview rendering,
+which can affect intrinsic sizing if space is not reserved.
+
+`<picture>` selection is best-effort: while `currentSrc` is unavailable, the module recognizes
+untyped sources and common JPEG/PNG/GIF/WebP/SVG MIME types. For other types it skips previews
+unless the browser's `currentSrc` identifies that branch. Identical URLs across branches with
+unsupported or ambiguous types cannot be reliably disambiguated in script. Intersection
+eligibility also approximates the browser's private lazy-loading threshold. For source
+replacement, this implementation permits the new preview to replace retained old content;
+the explainer leaves that policy open. The combined CSS approximation is disabled in this
+demo on native `Image.preview` browsers because the native core exposes no preview
+lifecycle; standalone waiting/image styling does not require the preview API.
+
+Browser coverage for the second implementation can be run with:
+
+```powershell
+npm run test:preview-v2
+```
+
+It uses the existing Playwright dependency and requires an installed Chromium
+(`npx playwright install chromium` if missing).
 
 On Windows x64, install the pinned project-local encoders and regenerate the checked-in
 progressive gallery files after changing source images:
